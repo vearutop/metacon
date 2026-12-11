@@ -1,0 +1,53 @@
+{{template "head" .}}{{$c := .Case}}{{$csrf := .CSRF}}
+<h1>{{$c.Name}}</h1>
+<p class="mut">owner {{$c.Owner}} · {{bytes $c.SizeBytes}} · <code>{{$c.Dir}}</code></p>
+<p><a href="/c/{{$c.ID}}/db/">Open SQL console</a></p>
+
+<h2>Files</h2>
+<table>{{range .Files}}<tr><td><a href="/c/{{$c.ID}}/files/{{.Name}}">{{.Name}}</a></td><td>{{bytes .Size}}</td></tr>{{else}}<tr><td class="mut">Put data files into the case dir. Files written by <code>-- csv:export=name.csv</code> in the data console appear here too.</td></tr>{{end}}</table>
+
+<form class="row" method="post" enctype="multipart/form-data" action="/c/{{$c.ID}}/upload"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="file" name="file" multiple required><button>Upload</button></form>
+
+<h2>Import</h2>
+<form method="post" action="/c/{{$c.ID}}/import"><input type="hidden" name="csrf" value="{{$csrf}}">
+<div class="row">{{range .Files}}{{if .Size}}<label><input type="checkbox" name="file" value="{{.Name}}"> {{.Name}}</label>{{end}}{{end}}</div>
+<div class="row"><input name="table" placeholder="table name" required>
+<select name="preset"><option value="">no preset</option>{{range .Presets}}<option value="{{.Name}}" title="{{.Description}}">{{.Name}}</option>{{end}}</select>
+<button>Import</button>
+<button formaction="/c/{{$c.ID}}/wizard" formmethod="get" title="Pick columns of the first selected file">Choose columns…</button></div></form>
+<table>{{range .Imports}}<tr><td>{{.Table}}</td><td class="mut">{{.Preset}}</td><td class="mut">{{.TablesJSON}}</td><td>
+<form class="inline" method="post" action="/c/{{$c.ID}}/imports/{{.ID}}/run"><input type="hidden" name="csrf" value="{{$csrf}}"><button>re-run</button></form>
+<form class="inline" data-confirm="Drop imported tables?" method="post" action="/c/{{$c.ID}}/imports/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><button class="danger">delete</button></form></td></tr>{{end}}</table>
+
+<h2>Indexes</h2>
+<table>{{range .Indexes}}<tr><td>{{.Name}}</td><td class="mut"><code>{{.SQL}}</code></td><td>
+<form class="inline" data-confirm="Drop index?" method="post" action="/c/{{$c.ID}}/indexes/drop"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="name" value="{{.Name}}"><button class="danger">drop</button></form></td></tr>
+{{else}}<tr><td class="mut">No indexes. Queries that filter or group by a column on big tables are faster with one.</td></tr>{{end}}</table>
+{{if .Imports}}<form class="row" method="post" action="/c/{{$c.ID}}/indexes"><input type="hidden" name="csrf" value="{{$csrf}}">
+<input name="table" placeholder="table" required><input name="columns" placeholder="columns, comma-separated" required>
+<label><input type="checkbox" name="unique" value="1"> unique</label><button>Create index</button></form>{{end}}
+
+{{if .Sources}}<h2>Fetch data</h2>
+{{range .Sources}}<form class="row" method="post" action="/c/{{$c.ID}}/fetch"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="source" value="{{.Name}}"><b title="{{.Description}}">{{.Name}}</b>
+{{range .Params}}{{if .Multiline}}<textarea name="p_{{.Name}}" rows="3" title="{{.Description}}" placeholder="{{.Label}}{{if .Example}} e.g. {{.Example}}{{end}}"{{if .Required}} required{{end}}></textarea>{{else}}<input name="p_{{.Name}}" title="{{.Description}}" placeholder="{{.Label}}{{if .Example}} e.g. {{.Example}}{{end}}"{{if .Required}} required{{end}}>{{end}}{{end}}<button>Fetch</button></form>{{end}}{{end}}
+
+<h2>Jobs</h2>
+<table id="jobs"><thead><tr><th data-sortas="numeric">Created</th><th data-sortas="numeric">Started</th><th data-sortas="numeric">Finished</th><th data-sortas="numeric">Elapsed</th><th>Job</th><th>Input</th></tr></thead><tbody>
+{{range .Jobs}}<tr><td data-sortvalue="{{.CreatedAt}}">{{tsec .CreatedAt}}</td><td data-sortvalue="{{.StartedAt}}">{{tsec .StartedAt}}</td><td data-sortvalue="{{.FinishedAt}}">{{tsec .FinishedAt}}</td><td data-sortvalue="{{.Elapsed}}">{{if .StartedAt}}{{dur .Elapsed}}{{end}}</td><td>{{template "job" .Job}}</td><td class="job-input" title="{{.Input}}"><code>{{.Input}}</code></td></tr>{{else}}<tr><td colspan="6" class="mut">no jobs</td></tr>{{end}}</tbody></table>
+{{if .Jobs}}<script src="/static/dbcon/jquery-3.7.1.min.js"></script><script src="/static/dbcon/uFuzzy.iife.js"></script><script src="/static/dbcon/fancytable.js"></script>
+<script>$('#jobs').fancyTable({sortable: true, searchable: true, fuzzySearch: true, pagination: false, globalSearch: true, inputPlaceholder: 'Filter jobs...'})</script>{{end}}
+
+<h2>Reports</h2>
+<p class="mut">Use "Save as report" in the data console to save results here. A public link lets anyone who has it read the report without logging in.</p>
+<table>{{range .ReportRows}}<tr><td><a href="/c/{{$c.ID}}/reports/{{.File}}">{{.Name}}</a> <span class="mut">{{bytes .Size}}</span></td><td>
+{{range .Links}}<div><a href="{{$.Base}}/r/{{.Token}}/{{.Name}}.html">{{$.Base}}/r/{{.Token}}/{{.Name}}.html</a>
+<form class="inline" data-confirm="Revoke this link?" method="post" action="/c/{{$c.ID}}/reports/{{.ID}}/revoke"><input type="hidden" name="csrf" value="{{$csrf}}"><button class="danger">revoke</button></form></div>{{end}}
+<form class="inline" method="post" action="/c/{{$c.ID}}/reports"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="file" value="{{.File}}"><button>Create public link</button></form></td></tr>
+{{else}}<tr><td class="mut">No reports yet.</td></tr>{{end}}</table>
+
+<h2>Members</h2>
+<table>{{range .Members}}<tr><td>{{.}}</td><td>{{if $.IsOwner}}{{if ne . $c.Owner}}<form class="inline" method="post" action="/c/{{$c.ID}}/members/remove"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="login" value="{{.}}"><button>remove</button></form>{{end}}{{end}}</td></tr>{{end}}</table>
+{{if .IsOwner}}<form class="row" method="post" action="/c/{{$c.ID}}/members"><input type="hidden" name="csrf" value="{{$csrf}}"><input name="login" placeholder="user login" required><button>Share</button></form>
+<h2>Danger zone</h2>
+<form data-confirm="Delete the case and ALL its files?" method="post" action="/c/{{$c.ID}}/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><button class="danger">Delete case and files</button></form>{{end}}
+{{template "foot"}}

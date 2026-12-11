@@ -1,0 +1,11 @@
+{{template "head" .}}<h1>Cases</h1>
+<p class="mut">Disk used by your cases: {{bytes .Used}}</p>
+<form class="row" method="post" action="/cases"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<input name="name" placeholder="ES-12356-missing-clicks" size="32" required><button>New case</button></form>
+<table id="cases"><thead><tr><th>Case</th><th>Owner</th><th data-sortas="numeric">Created</th><th data-sortas="numeric">Last opened</th><th>Last job</th><th data-sortas="numeric">Disk</th></tr></thead><tbody>
+{{range .Cases}}<tr data-case="{{.ID}}" data-status="{{with .Job}}{{.Status}}{{end}}">
+<td><a href="/c/{{.ID}}">{{.Name}}</a></td><td>{{.Owner}}</td><td data-sortvalue="{{.CreatedAt}}">{{ts .CreatedAt}}</td><td data-sortvalue="{{.LastOpenedAt}}">{{if .LastOpenedAt}}{{ts .LastOpenedAt}}{{else}}<span class="mut">never</span>{{end}}</td><td>{{template "job" .Job}}</td><td data-sortvalue="{{.SizeBytes}}">{{bytes .SizeBytes}}</td></tr>
+{{else}}<tr><td colspan="6" class="mut">No cases yet.</td></tr>{{end}}</tbody></table>
+{{if .Cases}}<script src="/static/dbcon/jquery-3.7.1.min.js"></script><script src="/static/dbcon/uFuzzy.iife.js"></script><script src="/static/dbcon/fancytable.js"></script>
+<script>$('#cases').fancyTable({sortable: true, searchable: true, fuzzySearch: true, pagination: false, globalSearch: true, inputPlaceholder: 'Filter cases...'})</script>{{end}}
+{{template "foot"}}

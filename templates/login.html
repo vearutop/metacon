@@ -1,0 +1,4 @@
+{{template "head" .}}<div class="card"><h1>Log in</h1>
+{{with .Error}}<p class="err">{{.}}</p>{{end}}
+<form method="post" action="/login"><input name="login" placeholder="login" autofocus required>
+<input name="password" type="password" placeholder="password" required><button>Log in</button></form></div>{{template "foot"}}

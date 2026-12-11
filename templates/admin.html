@@ -1,0 +1,33 @@
+{{template "head" .}}<h1>Admin</h1>
+<h2>Invite links</h2>
+<p class="mut">A link lets one person pick their own login and password. It works once and expires.</p>
+{{with .NewInvite}}<div class="card" style="max-width:none;margin:1rem 0"><b>New invite link, copy it now, it is shown only once:</b>
+<pre>{{.}}</pre><button data-copy="{{.}}">copy link</button></div>{{end}}
+<form class="row" method="post" action="/admin/invites"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<input name="days" type="number" min="1" max="90" value="{{.InviteDays}}" title="valid for days"> days
+<label><input type="checkbox" name="admin" value="1"> admin</label><button>Create invite link</button></form>
+{{if .Invites}}<table><tr><th>Pending</th><th>Created by</th><th>Expires</th><th></th></tr>
+{{range .Invites}}<tr><td>invite #{{.ID}}{{if .IsAdmin}} <span class="mut">admin</span>{{end}}</td><td>{{.CreatedBy}}</td><td>{{ts .ExpiresAt}}</td><td>
+<form class="inline" data-confirm="Revoke this invite?" method="post" action="/admin/invites/{{.ID}}/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="danger">revoke</button></form></td></tr>{{end}}</table>{{end}}
+<h2>Users</h2>
+<form class="row" method="post" action="/admin/users"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<input name="login" placeholder="login" required><input name="password" type="password" placeholder="password, 8+ characters" required>
+<label><input type="checkbox" name="admin" value="1"> admin</label><button>Add user</button></form>
+<table><tr><th>User</th><th>Cases</th><th>Disk</th><th></th></tr>
+{{range .Usage}}<tr><td>{{.Login}}{{if .IsAdmin}} <span class="mut">admin</span>{{end}}{{if .Disabled}} <span class="err">disabled</span>{{end}}</td><td>{{.Cases}}</td><td>{{bytes .Bytes}}</td><td>
+<form class="inline" method="post" action="/admin/users/{{.ID}}/disabled"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="disabled" value="{{if .Disabled}}0{{else}}1{{end}}"><button>{{if .Disabled}}enable{{else}}disable{{end}}</button></form>
+<form class="inline" method="post" action="/admin/users/{{.ID}}/password"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input name="password" type="password" placeholder="new password" size="14" required><button>set password</button></form>
+<form class="inline" data-confirm="Remove user {{.Login}}?" method="post" action="/admin/users/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="danger">remove</button></form></td></tr>{{end}}</table>
+<h2 id="update">Update</h2>
+<p class="mut">Running binary: <code>{{.Exe}}</code></p><pre>{{.Version}}</pre><button data-copy="{{.Version}}">copy version info</button>
+<p class="mut">Replace it with a build for this platform. The new file is checked with <code>-version</code> first and you confirm before it is applied; the process then restarts itself as the same user. Running jobs block the update, queued jobs resume after it. The old binary is kept as <code>{{.Prev}}</code>.</p>
+<form class="row" method="post" action="/admin/update/stage" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<input type="file" name="binary"> or local path <input name="path" placeholder="/home/dev/latest/metacon" size="30"> <input name="sha256" placeholder="sha256 (optional)" size="20"><button>Check new binary</button></form>
+{{if .HasPrev}}<form class="row" method="post" action="/admin/update/stage"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="path" value="{{.Prev}}"><button>Check previous binary (rollback)</button></form>{{end}}
+{{with .Staged}}<div class="card" style="max-width:none;margin:1rem 0"><b>Staged: {{.From}}</b> <span class="mut">{{bytes .Size}}, sha256 {{.Sum}}</span>
+<pre>{{.Info}}</pre><button data-copy="{{.Info}}sha256: {{.Sum}}">copy</button>
+{{if gt $.Running 0}}<p class="err">{{$.Running}} job(s) running, wait for them to finish.</p>{{end}}
+<form data-confirm="Replace the running binary and restart?" method="post" action="/admin/update/apply"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="sha256" value="{{.Sum}}"><button class="danger">Apply and restart</button></form></div>{{end}}
+<h2>All cases</h2><table><tr><th>Case</th><th>Owner</th><th>Last job</th><th>Disk</th></tr>
+{{range .Cases}}<tr><td><a href="/c/{{.ID}}">{{.Name}}</a></td><td>{{.Owner}}</td><td>{{template "job" .Job}}</td><td>{{bytes .SizeBytes}}</td></tr>{{end}}</table>
+{{template "foot"}}

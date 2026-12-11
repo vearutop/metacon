@@ -1,0 +1,14 @@
+{{template "head" .}}<div class="card"><h1>Sign up</h1>
+<p class="mut">Choose your login and password.</p>
+{{with .Error}}<p class="err">{{.}}</p>{{end}}
+<form method="post"><input name="login" value="{{.Login}}" placeholder="login" autocomplete="username" autofocus required>
+{{if .HomeEnabled}}<input name="home" id="home" value="{{.Home}}" data-tpl="{{.HomeTpl}}" placeholder="home directory for your cases" required>
+<p class="mut">Cases are stored here. Create this directory and let <b>{{.OSUser}}</b> write to it first, e.g. <code>mkdir -p <span id="homecmd">{{.Home}}</span> &amp;&amp; setfacl -m u:{{.OSUser}}:rwx <span id="homecmd2">{{.Home}}</span></code>.</p>{{end}}
+<input name="password" type="password" placeholder="password, 8+ characters" autocomplete="new-password" required>
+<input name="password2" type="password" placeholder="repeat the password" autocomplete="new-password" required><button>Create account</button></form></div>
+{{if .HomeEnabled}}<script>
+var l=document.querySelector('[name=login]'),h=document.getElementById('home'),edited=h.value!==h.dataset.tpl.replace('{login}',l.value)&&h.value!=='';
+function cmd(){document.getElementById('homecmd').textContent=document.getElementById('homecmd2').textContent=h.value}
+h.addEventListener('input',function(){edited=true;cmd()});
+l.addEventListener('input',function(){if(!edited&&h.dataset.tpl){h.value=h.dataset.tpl.replace('{login}',l.value);cmd()}});
+</script>{{end}}{{template "foot"}}

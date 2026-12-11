@@ -1,0 +1,14 @@
+{{template "head" .}}{{$c := .Case}}
+<h1>Choose columns</h1>
+<p class="mut"><a href="/c/{{$c.ID}}">{{$c.Name}}</a> · {{if .Partial}}sample of the first {{.Lines}} lines of{{else}}all {{.Lines}} lines of{{end}} <b>{{index .Files 0}}</b>{{if gt (len .Files) 1}} (the choice applies to all {{len .Files}} selected files){{end}}.
+{{if .Partial}}Keys that first appear later in the file are not listed.{{end}}</p>
+<form method="post" action="/c/{{$c.ID}}/wizard"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="preset" value="{{.Preset}}">
+{{range .Files}}<input type="hidden" name="file" value="{{.}}">{{end}}
+<div class="row"><input name="table" value="{{.Table}}" placeholder="table name" required>
+<input name="save_preset" placeholder="save as case preset (optional)"><button>Import selected columns</button>
+<button type="button" data-all="1" title="select the keys shown by the filter">all</button><button type="button" data-all="0" title="clear the keys shown by the filter">none</button> <span class="mut" id="sel"></span></div>
+<table id="keys"><thead><tr><th></th><th>Key</th><th>Type</th><th data-sortas="numeric">Present</th><th>Example</th></tr></thead><tbody>
+{{range .Rows}}<tr><td><input type="checkbox" name="key" value="{{.Key}}"{{if .Checked}} checked{{end}}></td><td class="mono">{{.Key}}</td><td>{{.Type}}</td><td data-sortvalue="{{.Pct}}">{{.Pct}}%</td><td class="mut">{{.Example}}</td></tr>{{end}}</tbody></table></form>
+<script src="/static/dbcon/jquery-3.7.1.min.js"></script><script src="/static/dbcon/uFuzzy.iife.js"></script><script src="/static/dbcon/fancytable.js"></script>
+<script>$('#keys').fancyTable({sortable: true, searchable: true, fuzzySearch: true, pagination: false, globalSearch: true, globalSearchExcludeColumns: [1], inputPlaceholder: 'Filter keys...'})</script>
+{{template "foot"}}

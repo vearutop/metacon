@@ -1,0 +1,24 @@
+{{template "head" .}}<h1>AI agent MCP</h1>
+<p class="mut">Connect your own Claude (or another MCP client) to metacon. A token acts as you, on all your cases. <b>write</b> scope lets the agent fetch, import, index, create cases and share public report links.</p>
+{{with .New}}<div class="card" style="max-width:none;margin:1rem 0"><b>New token, copy it now, it is shown only once:</b>
+<pre>{{.}}</pre>
+<p class="mut">Claude Code:</p>
+<pre>claude mcp add --transport http metacon {{$.BaseURL}}/mcp --header "Authorization: Bearer {{.}}"</pre>
+<p class="mut">Switching instances or replacing a token: remove the old server first (the name must be unique), then add it again. Different names, such as <code>metacon-local</code>, let several instances coexist. <code>claude mcp list</code> shows what is configured.</p>
+<pre>claude mcp remove metacon</pre>
+<p class="mut">Codex keeps the token in an environment variable (put the export into your shell profile), the server only knows its name:</p>
+<pre>export METACON_TOKEN={{.}}
+codex mcp add metacon --url {{$.BaseURL}}/mcp --bearer-token-env-var METACON_TOKEN</pre>
+<p class="mut">The same in <code>~/.codex/config.toml</code>; to switch instances run <code>codex mcp remove metacon</code> or edit the section:</p>
+<pre>[mcp_servers.metacon]
+url = "{{$.BaseURL}}/mcp"
+bearer_token_env_var = "METACON_TOKEN"</pre>
+</div>{{end}}
+<form class="row" method="post" action="/tokens"><input type="hidden" name="csrf" value="{{.CSRF}}">
+<input name="name" placeholder="name, e.g. laptop" required>
+<select name="scope"><option value="write">write</option><option value="read">read only</option></select>
+<input name="days" type="number" min="0" placeholder="expires in days (0 = never)"><button>Create token</button></form>
+<table><tr><th>Name</th><th>Scope</th><th>Created</th><th>Last used</th><th>Expires</th><th></th></tr>
+{{range .Tokens}}<tr><td>{{.Name}}</td><td>{{.Scope}}</td><td>{{ts .CreatedAt}}</td><td>{{ts .LastUsedAt}}</td><td>{{if .ExpiresAt}}{{ts .ExpiresAt}}{{else}}never{{end}}</td><td>
+<form class="inline" data-confirm="Revoke token?" method="post" action="/tokens/revoke"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button class="danger">revoke</button></form></td></tr>
+{{else}}<tr><td colspan="6" class="mut">No tokens.</td></tr>{{end}}</table>{{template "foot"}}
