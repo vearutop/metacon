@@ -1,4 +1,4 @@
-module github.com/bool64/go-template
+module github.com/vearutop/metacon
 
 go 1.23
 
