@@ -1,3 +1,4 @@
+// Package metacon is a case manager: it imports logs into per-case SQLite DBs and serves them to people and agents.
 package metacon
 
 import (
@@ -31,17 +32,18 @@ var (
 
 // App is the metacon application, it can be extended with sources and presets before Run.
 type App struct {
-	cfg     Config
-	store   *Store
-	tmpl    *template.Template
-	gw      *gateway
-	broker  *qlite.Broker
-	upMu    sync.Mutex
-	staged  *staged
-	sources map[string]Source
-	presets map[string]Preset
-	reportL *limiter
-	loginL  *limiter
+	cfg        Config
+	store      *Store
+	tmpl       *template.Template
+	gw         *gateway
+	broker     *qlite.Broker
+	upMu       sync.Mutex
+	staged     *staged
+	sources    map[string]Source
+	presets    map[string]Preset
+	reportL    *limiter
+	setupToken string // Non-empty until the admin is created on /finish-setup/.
+	loginL     *limiter
 }
 
 // New creates the app.
@@ -57,12 +59,8 @@ func New(cfg Config) (*App, error) {
 	// Everything metacon creates (SQLite files and their WAL, uploads, fetched logs, unix socket) is private to its user.
 	syscall.Umask(0o077)
 
-	st, err := OpenStore(cfg.expand(cfg.MetaDB.DSN, ""))
+	st, err := cfg.openStore()
 	if err != nil {
-		return nil, err
-	}
-
-	if err := st.InterruptJobs(); err != nil {
 		return nil, err
 	}
 
@@ -81,15 +79,17 @@ func New(cfg Config) (*App, error) {
 		return nil, err
 	}
 
+	if a.setupOpen() && !cfg.NoSetupToken {
+		a.setupToken = randToken()
+	}
+
 	return a, nil
 }
 
 // init loads presets and parses templates.
 func (a *App) init() error {
-	if a.cfg.PresetsDir != "" {
-		if err := loadPresets(a.cfg.PresetsDir, a.presets); err != nil {
-			return fmt.Errorf("load presets: %w", err)
-		}
+	if err := loadPresets(filepath.Join(a.cfg.Root, "presets"), a.presets); err != nil { // Global presets.
+		return fmt.Errorf("load presets: %w", err)
 	}
 
 	var err error
@@ -148,6 +148,8 @@ func (a *App) Handler() http.Handler {
 	m.Handle("GET /static/", http.StripPrefix("/static/", statigz.FileServer(staticFS, statigz.FSPrefix("static"))))
 	// jQuery, uFuzzy, the table plugin and the theme of dbcon, for the sortable tables of metacon pages.
 	m.Handle("GET /static/dbcon/", http.StripPrefix("/static/dbcon/", dbcon.StaticHandler()))
+	m.HandleFunc("GET /finish-setup/{$}", a.setupPage)
+	m.HandleFunc("POST /finish-setup/{$}", a.setupPost)
 	m.HandleFunc("GET /login", a.loginPage)
 	m.HandleFunc("POST /login", a.loginPost)
 	m.HandleFunc("POST /logout", a.form(a.logout))
@@ -164,6 +166,7 @@ func (a *App) Handler() http.Handler {
 	m.HandleFunc("POST /admin/invites/{id}/revoke", a.adminForm(a.adminRevokeInvite))
 	m.HandleFunc("POST /admin/update/stage", a.auth(a.stageUpload))
 	m.HandleFunc("POST /admin/update/apply", a.adminForm(a.updateApply))
+	m.HandleFunc("POST /admin/settings", a.adminForm(a.adminSaveSettings))
 	m.HandleFunc("POST /admin/users", a.adminForm(a.adminAddUser))
 	m.HandleFunc("POST /admin/users/{id}/disabled", a.adminForm(a.adminSetDisabled))
 	m.HandleFunc("POST /admin/users/{id}/password", a.adminForm(a.adminSetPassword))
@@ -253,6 +256,8 @@ func (a *App) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	a.logSetupLink()
 
 	select {
 	case err := <-errc:

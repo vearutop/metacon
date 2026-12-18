@@ -24,11 +24,11 @@ func main() {
 func run() error {
 	var (
 		cfg   metacon.Config
-		conf  = flag.String("config", "", "config file (YAML)")
-		root  = flag.String("root", "", "root dir for data, overrides config")
+		root  = flag.String("root", "", "root dir for data")
 		httpA = flag.String("http", "", "HTTP listen address or unix socket path")
 		httpS = flag.String("https", "", "HTTPS listen address")
 		host  = flag.String("https-host", "", "public hostname for automatic Let's Encrypt certificates")
+		noTok = flag.Bool("no-init-token", false, "let anyone who opens /finish-setup/ create the admin, no token needed (only for a private network)")
 		ver   = flag.Bool("version", false, "print build info and exit")
 		admin = flag.Bool("admin", false, "with 'user add': make the user an admin")
 	)
@@ -42,14 +42,7 @@ func run() error {
 		return nil
 	}
 
-	if *conf != "" {
-		var err error
-		if cfg, err = metacon.LoadConfig(*conf); err != nil {
-			return err
-		}
-	}
-
-	override(map[*string]string{&cfg.Root: *root, &cfg.HTTP: *httpA, &cfg.HTTPS: *httpS, &cfg.HTTPSHost: *host})
+	cfg = metacon.Config{Root: *root, HTTP: *httpA, HTTPS: *httpS, HTTPSHost: *host, NoSetupToken: *noTok}
 
 	app, err := metacon.New(cfg)
 	if err != nil {
@@ -68,34 +61,16 @@ func run() error {
 	return serve(app)
 }
 
-// override sets config values from the flags that are given.
-func override(flags map[*string]string) {
-	for dst, src := range flags {
-		if src != "" {
-			*dst = src
-		}
-	}
-}
-
 func usage() {
 	fmt.Fprintln(os.Stderr, `usage: metacon [flags] [user add LOGIN]
 
-On the first start (no users) the password of "admin" is asked on the terminal,
-read from $METACON_ADMIN_PASSWORD, or generated. Users are managed on the admin page.
+On the first start (no users) a link to the /finish-setup/ page is printed (with -no-init-token it needs no token and anyone can use it), set the password of "admin" there.
+Users are managed on the admin page.
 'user add' is a recovery path, its password is read from $METACON_PASSWORD or stdin.`)
 	flag.PrintDefaults()
 }
 
 func serve(app *metacon.App) error {
-	created, err := app.EnsureAdmin(metacon.AdminPassword)
-	if err != nil {
-		return err
-	}
-
-	if created {
-		fmt.Fprintln(os.Stderr, `created user "admin", log in and add other users on the admin page`)
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 

@@ -1,54 +1,14 @@
 package metacon
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/http"
 	"strconv"
 	"strings"
 )
 
 const minPasswordLen = 8
-
-// EnsureAdmin creates the initial admin if there are no users yet, the password comes from the callback.
-// It returns true if the admin was created.
-func (a *App) EnsureAdmin(password func() (string, error)) (bool, error) {
-	n, err := a.store.CountUsers()
-	if err != nil || n > 0 {
-		return false, err
-	}
-
-	pw, err := password()
-	if err != nil {
-		return false, err
-	}
-
-	if len(pw) < minPasswordLen {
-		return false, fmt.Errorf("password must have at least %d characters", minPasswordLen)
-	}
-
-	h, err := HashPassword(pw)
-	if err != nil {
-		return false, err
-	}
-
-	return true, a.store.CreateUser("admin", h, true)
-}
-
-// RandomPassword makes a random password for non-interactive bootstrap.
-func RandomPassword() string {
-	const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-	b := make([]byte, 20)
-	for i := range b {
-		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(chars)))) //nolint:errcheck // Best effort, the result is optional here.
-		b[i] = chars[n.Int64()]
-	}
-
-	return string(b)
-}
 
 // adminForm is form restricted to admins.
 func (a *App) adminForm(h userHandler) http.HandlerFunc {

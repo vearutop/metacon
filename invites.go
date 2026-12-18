@@ -116,7 +116,7 @@ func (a *App) adminPage(w http.ResponseWriter, r *http.Request, u User, extra pa
 	cases, _ := a.store.Cases(0)    //nolint:errcheck // Best effort, the result is optional here.
 	invites, _ := a.store.Invites() //nolint:errcheck // Best effort, the result is optional here.
 
-	data := page{"Usage": usage, keyCases: cases, "Invites": invites, "InviteDays": defaultInviteDays}
+	data := page{"Usage": usage, keyCases: cases, "Invites": invites, "InviteDays": defaultInviteDays, "Settings": a.settingRows()}
 	maps.Copy(data, a.updateInfo())
 	maps.Copy(data, extra)
 
@@ -156,7 +156,7 @@ func (a *App) invitePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-	data := page{"Error": q.Get("e"), "Login": q.Get("login")}
+	data := page{keyError: q.Get("e"), "Login": q.Get("login")}
 
 	if a.cfg.homeEnabled() {
 		osUser := "the metacon user"
@@ -165,11 +165,11 @@ func (a *App) invitePage(w http.ResponseWriter, r *http.Request) {
 		}
 
 		home := q.Get("home")
-		if home == "" && a.cfg.HomeDefault != "" {
-			home = a.cfg.expand(a.cfg.HomeDefault, q.Get("login"))
+		if home == "" && a.cfg.homeDefault != "" {
+			home = a.cfg.expand(a.cfg.homeDefault, q.Get("login"))
 		}
 
-		data["HomeEnabled"], data["Home"], data["HomeTpl"], data["OSUser"] = true, home, a.cfg.expand(a.cfg.HomeDefault, "{login}"), osUser
+		data["HomeEnabled"], data["Home"], data["HomeTpl"], data["OSUser"] = true, home, a.cfg.expand(a.cfg.homeDefault, "{login}"), osUser
 	}
 
 	a.render(w, r, "invite.html", nil, data)

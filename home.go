@@ -9,11 +9,11 @@ import (
 	"strings"
 )
 
-func (c Config) homeEnabled() bool { return len(c.HomeRoots) > 0 }
+func (c Config) homeEnabled() bool { return len(c.homeRootList) > 0 }
 
 // homeRoots lists allowed roots as configured and with symlinks resolved.
 func (c Config) homeRoots() (res []string) {
-	for _, r := range c.HomeRoots {
+	for _, r := range c.homeRootList {
 		r = filepath.Clean(r)
 		res = append(res, r)
 
@@ -44,7 +44,7 @@ func (a *App) checkHome(home string) (string, error) {
 
 	home = filepath.Clean(home)
 	if !a.cfg.insideHomeRoot(home) {
-		return "", fmt.Errorf("home must be inside %s", strings.Join(a.cfg.HomeRoots, " or "))
+		return "", fmt.Errorf("home must be inside %s", strings.Join(a.cfg.homeRootList, " or "))
 	}
 
 	others, err := a.store.UserHomes()

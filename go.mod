@@ -13,7 +13,6 @@ require (
 	github.com/vearutop/flatjsonl v0.10.8
 	github.com/vearutop/statigz v1.5.0
 	golang.org/x/crypto v0.59.0
-	golang.org/x/term v0.48.0
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.64.0
 )

@@ -21,6 +21,7 @@ const (
 // Repeated keys of pages, MCP arguments and results.
 const (
 	keyCases       = "Cases"
+	keyError       = "Error"
 	caseKey        = "case"
 	keyJobID       = "job_id"
 	keyName        = "name"
@@ -140,16 +141,16 @@ func (a *App) startWorkers(ctx context.Context) error {
 		}, func(o *qlite.ConsumerOptions) { o.Concurrency = n })
 	}
 
-	if err := reg(kindImport, a.cfg.ImportWorkers); err != nil {
+	if err := reg(kindImport, a.cfg.importWorkers); err != nil {
 		return err
 	}
 
-	if err := reg(kindIndex, a.cfg.Workers); err != nil {
+	if err := reg(kindIndex, a.cfg.workers); err != nil {
 		return err
 	}
 
 	for name, src := range a.sources {
-		n := a.cfg.Workers
+		n := a.cfg.workers
 		if c, ok := src.(Concurrent); ok && c.Concurrency() > 0 {
 			n = c.Concurrency()
 		}

@@ -18,6 +18,11 @@
 <form class="inline" method="post" action="/admin/users/{{.ID}}/disabled"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="disabled" value="{{if .Disabled}}0{{else}}1{{end}}"><button>{{if .Disabled}}enable{{else}}disable{{end}}</button></form>
 <form class="inline" method="post" action="/admin/users/{{.ID}}/password"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input name="password" type="password" placeholder="new password" size="14" required><button>set password</button></form>
 <form class="inline" data-confirm="Remove user {{.Login}}?" method="post" action="/admin/users/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="danger">remove</button></form></td></tr>{{end}}</table>
+<h2 id="settings">Settings</h2>
+<p class="mut">Saved in the meta DB and applied after restart. Empty means default. Listen address, root and HTTPS come from startup flags.</p>
+<form method="post" action="/admin/settings"><input type="hidden" name="csrf" value="{{.CSRF}}"><table>
+{{range .Settings}}<tr><td><code>{{.Key}}</code></td><td><input name="{{.Key}}" value="{{.Value}}" placeholder="{{with .Default}}default: {{.}}{{end}}" size="40"></td><td class="mut">{{.Help}}{{with .Running}} <span class="err">restart needed, running: {{.}}</span>{{end}}</td></tr>{{end}}</table>
+<button>Save settings</button></form>
 <h2 id="update">Update</h2>
 <p class="mut">Running binary: <code>{{.Exe}}</code></p><pre>{{.Version}}</pre><button data-copy="{{.Version}}">copy version info</button>
 <p class="mut">Replace it with a build for this platform. The new file is checked with <code>-version</code> first and you confirm before it is applied; the process then restarts itself as the same user. Running jobs block the update, queued jobs resume after it. The old binary is kept as <code>{{.Prev}}</code>.</p>

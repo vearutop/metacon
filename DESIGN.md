@@ -14,32 +14,11 @@ Built on:
 
 ## Configuration
 
-A config file (YAML) from day one; env vars override secrets.
+Startup settings are CLI flags, the rest is stored in the meta DB (`settings` table) and edited by admins; no config file.
 
-```yaml
-http: :8080                       # HTTP listen address or unix socket path
-https: ""                         # HTTPS listen address, e.g. :443; empty = disabled
-https_host: ""                    # public hostname for automatic Let's Encrypt certs
-root: /var/lib/metacon            # base for meta db and user homes
-home_pattern: "{root}/users/{login}"   # default case dir parent, a user's own home (below) wins
-home_default: ""                  # prefilled home of the sign-up form, e.g. /home/{login}/logs; empty = no custom homes
-home_roots: []                    # where users may put their homes, default: parent of the {login} dir of home_default
-public_url: ""                    # base URL for links given to agents, default https://<https_host>
-workers: 2                        # concurrent index jobs and fetches of sources without own cap
-import_workers: 8                 # concurrent imports across the instance
-session:
-  secret_env: METACON_SESSION_SECRET
-  ttl: 24h
-meta_db:
-  driver: sqlite                  # only sqlite for now; other drivers later
-  dsn: "{root}/meta.sqlite"
-cleanup:                          # future: policies, parsed but unused at first
-  case_ttl: 0                     # 0 = keep forever
-sources:                          # per-source settings, opaque to metacon core
-  example: {endpoint: "..."}
-```
+Startup flags: `-root`, `-http` (listen address or unix socket), `-https`, `-https-host` (Let's Encrypt host), `-version`.
 
-`-root`, `-http`, `-https` and `-https-host` are CLI flags that override the file; `-version` prints build info (version, revision, platform) and exits.
+Admin-managed settings (meta DB `settings(key, value)`, admin page, applied at restart, empty = default): `public_url` (default: `https://<https_host>` if set, else the scheme and host of the request), `home_default` (prefilled sign-up home, empty = no custom homes), `home_roots` (default: parent of the `{login}` dir of `home_default`), `home_pattern` (default `{root}/users/{login}`), `session_ttl` (24h), `usage_scan_interval` (10m), `workers` (2), `import_workers` (8).
 
 **HTTPS (optional, built in)**
 - Enabled when `https` is set; `https_host` is then required (autocert only issues for that host, via `HostWhitelist`).
@@ -48,7 +27,7 @@ sources:                          # per-source settings, opaque to metacon core
 - With HTTPS off, plain HTTP works as before (for local use or behind a TLS-terminating proxy). The session cookie gets `Secure` when the request arrived over TLS or `X-Forwarded-Proto: https` from a trusted proxy.
 - Without `https_host` and `https`, metacon never contacts Let's Encrypt.
 
-Config is parsed into a struct passed to `metacon.New(cfg)`, so forks can also build it in code.
+Startup settings are a struct passed to `metacon.New(cfg)`, so forks can also build it in code.
 
 ## Data model (metadata DB, SQLite)
 
@@ -166,7 +145,7 @@ type Preset struct {
 
 Sources of presets, merged by name (later wins):
 1. Built-in / registered in Go by forks (`app.RegisterPreset`).
-2. Files in `presets/*.yaml` next to the config file (ops-managed).
+2. Files in `presets/*.yaml` in `<root>/presets` (ops-managed).
 3. Case-level presets saved from the wizard (`<case dir>/presets/*.yaml`), private to that case; can be copied to (2) manually to share.
 
 Presets are plain flatjsonl config plus metadata, so the wizard's output is a preset and nothing else needs to be invented.
@@ -209,7 +188,7 @@ type Progress interface {
 ```
 
 - `Case` exposes `ID`, `Name`, `Dir`, and the requesting `User` (so a source can enforce per-user permissions on the upstream system).
-- Source-specific config comes from `sources.<name>` in the config file, handed to the source at registration.
+- Source-specific settings are the source's own business (e.g. its own flags or env), metacon has no per-source config.
 - Sources only write files; importing is a separate step so users can inspect/clean files between.
 - Same pattern can later extend auth (SSO providers) and cleanup policies.
 
@@ -267,7 +246,7 @@ Also available in the case page, so users without an agent can use it.
 - Service files: process umask 077, `<root>` is 0700; metacon logs a warning with the `chmod` to run when the root, meta DB or queue DB is group/other accessible (existing installs are not changed).
 - The stage-upload endpoint checks the session and admin role before it reads the body.
 - Case routes check membership; delete and share require owner.
-- User management is on the admin page. Open self-signup does not exist, but an admin can create invite links (`/invite/<token>`): one-time, expire after 7 days by default (1-90), optionally for an admin; the invitee picks login and password (repeated), the link is shown once (only its hash is stored), unused links are listed and can be revoked. A taken login keeps the invite usable; bad tokens count against the login rate limiter. First start with no users: the password of `admin` is asked on the terminal (or `$METACON_ADMIN_PASSWORD`, or generated and printed once when there is no terminal). Admins add users (login restricted like case names, since it is a dir name; password 8+ chars), disable/enable (a disabled user's sessions and API tokens stop working at once), reset passwords and remove users. Guards: no self-disable/remove, the last enabled admin stays, a user who owns cases can only be disabled. `metacon user add` remains as a lockout recovery path.
+- User management is on the admin page. Open self-signup does not exist, but an admin can create invite links (`/invite/<token>`): one-time, expire after 7 days by default (1-90), optionally for an admin; the invitee picks login and password (repeated), the link is shown once (only its hash is stored), unused links are listed and can be revoked. A taken login keeps the invite usable; bad tokens count against the login rate limiter. First start with no users: a link `/finish-setup/?token=<random per start>` is logged and the password of `admin` is set on that page (the token stops whoever reaches the port first; bad tokens count against the rate limiter). The insert is atomic and only happens while the users table is empty, afterwards the page just says setup is finished. Admins add users (login restricted like case names, since it is a dir name; password 8+ chars), disable/enable (a disabled user's sessions and API tokens stop working at once), reset passwords and remove users. Guards: no self-disable/remove, the last enabled admin stays, a user who owns cases can only be disabled. `metacon user add` remains as a lockout recovery path.
 
 ## Required tweaks in dependencies
 

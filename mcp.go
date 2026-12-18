@@ -521,8 +521,8 @@ func (a *App) mcpConsoleTools(s *mcp.Server) {
 
 func (a *App) publicURL() string {
 	switch {
-	case a.cfg.PublicURL != "":
-		return strings.TrimRight(a.cfg.PublicURL, "/")
+	case a.cfg.publicURL != "":
+		return strings.TrimRight(a.cfg.publicURL, "/")
 	case a.cfg.HTTPSHost != "":
 		return "https://" + a.cfg.HTTPSHost
 	}

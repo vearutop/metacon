@@ -36,7 +36,7 @@ func (a *App) scanUsage(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(a.cfg.Usage.ScanInterval):
+		case <-time.After(a.cfg.scanInterval):
 		}
 	}
 }

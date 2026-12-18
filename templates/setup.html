@@ -1,0 +1,7 @@
+{{template "head" .}}<div class="card"><h1>Finish setup</h1>
+{{if .Open}}<p class="mut">Set the password of the <b>admin</b> user.</p>
+{{with .Error}}<p class="err">{{.}}</p>{{end}}
+<form method="post" action="/finish-setup/"><input type="hidden" name="token" value="{{.Token}}">
+<input name="password" type="password" placeholder="password, 8+ characters" autocomplete="new-password" autofocus required>
+<input name="password2" type="password" placeholder="repeat the password" autocomplete="new-password" required><button>Create admin</button></form>
+{{else}}<p>Setup is finished. <a href="/login">Log in</a> as <b>admin</b> to add users.</p>{{end}}</div>{{template "foot"}}
