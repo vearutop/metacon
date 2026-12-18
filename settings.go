@@ -17,7 +17,11 @@ type Setting struct {
 }
 
 func strSetting(key, help string, p func(*Config) *string) Setting {
-	return Setting{key, help, func(c *Config) string { return *p(c) }, func(c *Config, v string) error { *p(c) = v; return nil }}
+	return Setting{key, help, func(c *Config) string { return *p(c) }, func(c *Config, v string) error {
+		*p(c) = v
+
+		return nil
+	}}
 }
 
 func intSetting(key, help string, p func(*Config) *int) Setting {
@@ -50,19 +54,21 @@ func durSetting(key, help string, p func(*Config) *time.Duration) Setting {
 var settings = []Setting{
 	strSetting("public_url", "base URL for links given to agents; default is https://<https_host> if set, otherwise the scheme and host of the request", func(c *Config) *string { return &c.publicURL }),
 	strSetting("home_default", "prefilled home dir of the sign-up form, supports {login}", func(c *Config) *string { return &c.homeDefault }),
-	{"home_roots", "dirs where users may put their cases, comma separated, default is derived from home_default",
+	{
+		"home_roots", "dirs where users may put their cases, comma separated, default is derived from home_default",
 		func(c *Config) string { return strings.Join(c.homeRootList, ", ") },
 		func(c *Config, v string) error {
 			c.homeRootList = nil
 
-			for _, r := range strings.Split(v, ",") {
+			for r := range strings.SplitSeq(v, ",") {
 				if r = strings.TrimSpace(r); r != "" {
 					c.homeRootList = append(c.homeRootList, r)
 				}
 			}
 
 			return nil
-		}},
+		},
+	},
 	strSetting("home_pattern", "case dir parent, supports {root} and {login}", func(c *Config) *string { return &c.homeFormat }),
 	durSetting("session_ttl", "login session lifetime", func(c *Config) *time.Duration { return &c.sessionTTL }),
 	durSetting("usage_scan_interval", "disk usage refresh interval", func(c *Config) *time.Duration { return &c.scanInterval }),
@@ -167,6 +173,7 @@ func (a *App) settingRows() []map[string]string {
 	next.setDefaults()
 
 	res := make([]map[string]string, 0, len(settings))
+
 	for _, s := range settings {
 		row := map[string]string{"Key": s.Key, "Help": s.Help, "Value": saved[s.Key], "Default": s.get(&def)}
 		if run := s.get(&a.cfg); run != s.get(&next) {

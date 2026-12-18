@@ -156,7 +156,7 @@ func (a *App) invitePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-	data := page{"Error": q.Get("e"), "Login": q.Get("login")}
+	data := page{keyError: q.Get("e"), "Login": q.Get("login")}
 
 	if a.cfg.homeEnabled() {
 		osUser := "the metacon user"

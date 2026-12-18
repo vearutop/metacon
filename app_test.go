@@ -756,7 +756,7 @@ func TestUsers(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequ
 		t.Fatal(err)
 	}
 
-	_ = st.Close()
+	_ = st.Close() //nolint:errcheck // Test helper.
 
 	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
@@ -814,7 +814,7 @@ func TestUsers(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequ
 			t.Fatal(err)
 		}
 
-		_ = r.Body.Close()
+		_ = r.Body.Close() //nolint:errcheck // Test helper.
 
 		return r.StatusCode
 	}

@@ -52,7 +52,7 @@ func TestSetupWithoutToken(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_ = r.Body.Close()
+		_ = r.Body.Close() //nolint:errcheck // Test helper.
 
 		return r.StatusCode
 	}
@@ -66,7 +66,7 @@ func TestSetupWithoutToken(t *testing.T) {
 	}
 }
 
-func TestSettingsForm(t *testing.T) {
+func TestSettingsForm(t *testing.T) { //nolint:cyclop // Sequential scenario.
 	a, err := metacon.New(metacon.Config{Root: t.TempDir(), HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
@@ -83,9 +83,12 @@ func TestSettingsForm(t *testing.T) {
 	jar, _ := cookiejar.New(nil) //nolint:errcheck // Test helper.
 	c := &http.Client{Jar: jar}
 
-	if _, err := c.PostForm(srv.URL+"/login", url.Values{"login": {"admin"}, "password": {"adminpass1"}}); err != nil {
+	lr, err := c.PostForm(srv.URL+"/login", url.Values{"login": {"admin"}, "password": {"adminpass1"}})
+	if err != nil {
 		t.Fatal(err)
 	}
+
+	_ = lr.Body.Close() //nolint:errcheck // Test helper.
 
 	save := func(v url.Values) int {
 		r, err := c.Get(srv.URL + "/admin")
@@ -94,7 +97,7 @@ func TestSettingsForm(t *testing.T) {
 		}
 
 		b, _ := io.ReadAll(r.Body) //nolint:errcheck // Test helper.
-		_ = r.Body.Close()
+		_ = r.Body.Close()         //nolint:errcheck // Test helper.
 
 		v.Set("csrf", regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(string(b))[1])
 
@@ -103,7 +106,7 @@ func TestSettingsForm(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_ = r.Body.Close()
+		_ = r.Body.Close() //nolint:errcheck // Test helper.
 
 		return r.StatusCode
 	}

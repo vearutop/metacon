@@ -45,7 +45,7 @@ func (a *App) setupOpen() bool {
 }
 
 func (a *App) setupPage(w http.ResponseWriter, r *http.Request) {
-	a.render(w, r, "setup.html", nil, page{"Open": a.setupOpen(), "Token": r.URL.Query().Get("token"), "Error": r.URL.Query().Get("e")})
+	a.render(w, r, "setup.html", nil, page{"Open": a.setupOpen(), "Token": r.URL.Query().Get("token"), keyError: r.URL.Query().Get("e")})
 }
 
 func (a *App) setupPost(w http.ResponseWriter, r *http.Request) {

@@ -68,7 +68,7 @@ func (a *App) loginPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	a.render(w, r, "login.html", nil, page{"Error": r.URL.Query().Get("e")})
+	a.render(w, r, "login.html", nil, page{keyError: r.URL.Query().Get("e")})
 }
 
 func (a *App) loginPost(w http.ResponseWriter, r *http.Request) {

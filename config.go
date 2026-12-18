@@ -92,6 +92,24 @@ func (c *Config) setDefaults() {
 	}
 }
 
+// openStore opens the meta DB and loads the admin-managed settings and the session secret from it.
+func (c *Config) openStore() (*Store, error) {
+	st, err := OpenStore(c.expand(c.MetaDB.DSN, ""))
+	if err != nil {
+		return nil, err
+	}
+
+	if err := c.loadSettings(st); err != nil {
+		return nil, err
+	}
+
+	if err := c.initSecret(st); err != nil {
+		return nil, err
+	}
+
+	return st, st.InterruptJobs()
+}
+
 // initSecret makes a random session secret that lives in memory only, so a restart logs everybody out.
 func (c *Config) initSecret(st *Store) error {
 	c.secret = []byte(randToken())

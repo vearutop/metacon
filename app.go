@@ -59,20 +59,8 @@ func New(cfg Config) (*App, error) {
 	// Everything metacon creates (SQLite files and their WAL, uploads, fetched logs, unix socket) is private to its user.
 	syscall.Umask(0o077)
 
-	st, err := OpenStore(cfg.expand(cfg.MetaDB.DSN, ""))
+	st, err := cfg.openStore()
 	if err != nil {
-		return nil, err
-	}
-
-	if err := cfg.loadSettings(st); err != nil {
-		return nil, err
-	}
-
-	if err := cfg.initSecret(st); err != nil {
-		return nil, err
-	}
-
-	if err := st.InterruptJobs(); err != nil {
 		return nil, err
 	}
 

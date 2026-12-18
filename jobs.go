@@ -21,6 +21,7 @@ const (
 // Repeated keys of pages, MCP arguments and results.
 const (
 	keyCases       = "Cases"
+	keyError       = "Error"
 	caseKey        = "case"
 	keyJobID       = "job_id"
 	keyName        = "name"
