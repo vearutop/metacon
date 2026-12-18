@@ -2,66 +2,32 @@ package metacon
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-
-	"gopkg.in/yaml.v3"
 )
 
-// Config of the app, can be loaded from YAML or built in code.
+// Config holds startup settings only, set by flags or in code. Everything else is a Setting stored in the meta DB.
 type Config struct {
-	HTTP        string   `yaml:"http"`         // HTTP listen address or unix socket path.
-	HTTPS       string   `yaml:"https"`        // HTTPS listen address, empty disables HTTPS.
-	HTTPSHost   string   `yaml:"https_host"`   // Public hostname for Let's Encrypt certificates.
-	Root        string   `yaml:"root"`         // Base dir for meta DB, certs and user homes.
-	PublicURL   string   `yaml:"public_url"`   // Base URL for links given to agents, defaults to https://https_host.
-	HomeDefault string   `yaml:"home_default"` // Prefilled home dir of a sign-up form, supports {login}, e.g. /home/{login}/logs.
-	HomeRoots   []string `yaml:"home_roots"`   // Dirs where users may put their cases, default is the parent of the {login} dir of home_default.
-	HomeFormat  string   `yaml:"home_pattern"` // Case dir parent, supports {root} and {login}.
-
-	Session struct {
-		SecretEnv string        `yaml:"secret_env"`
-		TTL       time.Duration `yaml:"ttl"`
-	} `yaml:"session"`
+	HTTP         string // HTTP listen address or unix socket path.
+	HTTPS        string // HTTPS listen address, empty disables HTTPS.
+	HTTPSHost    string // Public hostname for Let's Encrypt certificates.
+	Root         string // Base dir for meta DB, certs and user homes.
+	NoSetupToken bool   // Let anyone who opens /finish-setup/ create the admin, no token needed.
 
 	MetaDB struct {
-		Driver string `yaml:"driver"` // Only sqlite for now.
-		DSN    string `yaml:"dsn"`    // Supports {root}.
-	} `yaml:"meta_db"`
+		Driver string // Only sqlite for now.
+		DSN    string // Supports {root}.
+	}
 
-	Usage struct {
-		ScanInterval time.Duration `yaml:"scan_interval"`
-	} `yaml:"usage"`
-
-	Workers       int                       `yaml:"workers"`        // Concurrent index jobs and fetches of sources without own cap.
-	ImportWorkers int                       `yaml:"import_workers"` // Concurrent imports, default 8.
-	PresetsDir    string                    `yaml:"presets_dir"`    // Dir with preset YAML files.
-	Sources       map[string]map[string]any `yaml:"sources"`        // Opaque per-source settings.
+	// Admin-managed settings, loaded from the meta DB (see settings.go).
+	publicURL, homeDefault, homeFormat string
+	homeRootList                       []string
+	sessionTTL, scanInterval           time.Duration
+	workers, importWorkers             int
 
 	secret []byte
-}
-
-// LoadConfig reads YAML config from file.
-func LoadConfig(fn string) (Config, error) {
-	var c Config
-
-	b, err := os.ReadFile(fn) //nolint:gosec // Config path is user-provided.
-	if err != nil {
-		return c, fmt.Errorf("read config: %w", err)
-	}
-
-	if err := yaml.Unmarshal(b, &c); err != nil {
-		return c, fmt.Errorf("parse config: %w", err)
-	}
-
-	if c.PresetsDir == "" {
-		c.PresetsDir = filepath.Join(filepath.Dir(fn), "presets")
-	}
-
-	return c, nil
 }
 
 func (c *Config) init() error {
@@ -90,63 +56,49 @@ func (c *Config) init() error {
 		return err
 	}
 
-	return c.initSecret()
+	return nil
 }
 
 // setDefaults fills unset values.
 func (c *Config) setDefaults() {
-	if len(c.HomeRoots) == 0 && c.HomeDefault != "" {
-		if i := strings.Index(strings.ReplaceAll(c.HomeDefault, "%user%", "{login}"), "{login}"); i > 0 {
-			c.HomeRoots = []string{filepath.Dir(c.HomeDefault[:i])}
+	if len(c.homeRootList) == 0 && c.homeDefault != "" {
+		if i := strings.Index(strings.ReplaceAll(c.homeDefault, "%user%", "{login}"), "{login}"); i > 0 {
+			c.homeRootList = []string{filepath.Dir(c.homeDefault[:i])}
 		}
 	}
 
-	if c.HomeFormat == "" {
-		c.HomeFormat = "{root}/users/{login}"
+	if c.homeFormat == "" {
+		c.homeFormat = "{root}/users/{login}"
 	}
 
 	if c.MetaDB.DSN == "" {
 		c.MetaDB.DSN = "{root}/meta.sqlite"
 	}
 
-	if c.Session.TTL == 0 {
-		c.Session.TTL = 24 * time.Hour
+	if c.sessionTTL == 0 {
+		c.sessionTTL = 24 * time.Hour
 	}
 
-	if c.Usage.ScanInterval == 0 {
-		c.Usage.ScanInterval = 10 * time.Minute
+	if c.scanInterval == 0 {
+		c.scanInterval = 10 * time.Minute
 	}
 
-	if c.ImportWorkers == 0 {
-		c.ImportWorkers = 8
+	if c.importWorkers == 0 {
+		c.importWorkers = 8
 	}
 
-	if c.Workers == 0 {
-		c.Workers = 2
+	if c.workers == 0 {
+		c.workers = 2
 	}
 }
 
-// initSecret takes session secret from env or persists a random one in root.
-func (c *Config) initSecret() error {
-	if c.Session.SecretEnv != "" {
-		if v := os.Getenv(c.Session.SecretEnv); v != "" {
-			c.secret = []byte(v)
-
-			return nil
-		}
-	}
-
-	fn := filepath.Join(c.Root, "session.secret")
-
-	if b, err := os.ReadFile(fn); err == nil && len(b) >= 32 { //nolint:gosec
-		c.secret = b
-
-		return nil
-	}
-
+// initSecret makes a random session secret that lives in memory only, so a restart logs everybody out.
+func (c *Config) initSecret(st *Store) error {
 	c.secret = []byte(randToken())
 
-	return os.WriteFile(fn, c.secret, 0o600)
+	_, err := st.db.ExecContext(st.ctx, `DELETE FROM settings WHERE key='session_secret'`) // Left by older versions.
+
+	return err
 }
 
 func (c *Config) expand(s, login string) string {

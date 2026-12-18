@@ -31,7 +31,7 @@ type page map[string]any
 
 // pageTitles are default <title> prefixes, handlers set "Title" for pages that depend on data.
 var pageTitles = map[string]string{ //nolint:gosec // Page titles, not credentials.
-	"home.html": keyCases, "admin.html": "Admin", "tokens.html": "AI agent MCP", "login.html": "Log in", "invite.html": "Sign up",
+	"home.html": keyCases, "admin.html": "Admin", "tokens.html": "AI agent MCP", "login.html": "Log in", "setup.html": "Finish setup", "invite.html": "Sign up",
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, name string, u *User, data page) {
@@ -62,6 +62,12 @@ func fail(w http.ResponseWriter, err error) {
 }
 
 func (a *App) loginPage(w http.ResponseWriter, r *http.Request) {
+	if a.setupOpen() {
+		http.Redirect(w, r, "/finish-setup/", http.StatusSeeOther)
+
+		return
+	}
+
 	a.render(w, r, "login.html", nil, page{"Error": r.URL.Query().Get("e")})
 }
 

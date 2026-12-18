@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS invites(
   id INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, is_admin INTEGER NOT NULL DEFAULT 0,
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
   used_at INTEGER NOT NULL DEFAULT 0, used_by INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS reports(
   id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
   name TEXT NOT NULL, token TEXT NOT NULL UNIQUE, path TEXT NOT NULL, created_by INTEGER NOT NULL,
@@ -212,6 +213,20 @@ func (s *Store) CreateUser(login, hash string, admin bool) error {
 	_, err := s.db.ExecContext(s.ctx, `INSERT INTO users(login, pass_hash, is_admin, created_at) VALUES(?,?,?,?)`, login, hash, admin, now())
 
 	return err
+}
+
+// CreateFirstAdmin creates the admin only if there are no users, atomically.
+func (s *Store) CreateFirstAdmin(login, hash string) error {
+	res, err := s.db.ExecContext(s.ctx, `INSERT INTO users(login, pass_hash, is_admin, created_at) SELECT ?,?,1,? WHERE NOT EXISTS (SELECT 1 FROM users)`, login, hash, now())
+	if err != nil {
+		return err
+	}
+
+	if n, _ := res.RowsAffected(); n == 0 { //nolint:errcheck // SQLite always knows.
+		return errSetupDone
+	}
+
+	return nil
 }
 
 // UserByLogin finds a user.
@@ -710,4 +725,51 @@ func (s *Store) DeleteUser(id int64) error {
 	_, err := s.db.ExecContext(s.ctx, `DELETE FROM users WHERE id=?`, id)
 
 	return err
+}
+
+// Settings returns admin-managed settings.
+func (s *Store) Settings() (map[string]string, error) {
+	rows, err := s.db.QueryContext(s.ctx, `SELECT key, value FROM settings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck
+
+	res := map[string]string{}
+
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+
+		res[k] = v
+	}
+
+	return res, rows.Err()
+}
+
+// SetSetting stores one setting.
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.ExecContext(s.ctx, `INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+
+	return err
+}
+
+// SaveSettings stores non-empty values and removes empty ones (back to default).
+func (s *Store) SaveSettings(vals map[string]string) error {
+	for k, v := range vals {
+		var err error
+		if v == "" {
+			_, err = s.db.ExecContext(s.ctx, `DELETE FROM settings WHERE key=?`, k)
+		} else {
+			err = s.SetSetting(k, v)
+		}
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

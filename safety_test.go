@@ -23,7 +23,7 @@ import (
 func TestRequeueAfterRestart(t *testing.T) {
 	root := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestRequeueAfterRestart(t *testing.T) {
 func TestSymlinkDownload(t *testing.T) {
 	root := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func login(t *testing.T, base, user, pass string) *http.Client {
 func TestCaseNeedsNewDir(t *testing.T) {
 	root := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func csrfOf(t *testing.T, cl *http.Client, base string) string {
 func TestSymlinkWrite(t *testing.T) { //nolint:cyclop // Sequential scenario.
 	root := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}

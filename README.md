@@ -38,9 +38,9 @@ Or build from a checkout: `go build ./cmd/metacon`.
 metacon -root ./data -http 127.0.0.1:8080
 ```
 
-On the first start, when there are no users, metacon asks for the password of the `admin` user on the terminal. Without
-a terminal it reads `$METACON_ADMIN_PASSWORD`, or generates a password and prints it once. Open
-http://127.0.0.1:8080, log in as `admin`, add users on the admin page, or send them an invite link (one-time, they choose their own login and password) (add, disable/enable, reset password, remove;
+On the first start, when there are no users, metacon prints a link like `http://127.0.0.1:8080/finish-setup/?token=...`.
+Open it and set the password of the `admin` user (the token keeps strangers who reach the port first from claiming the
+admin; `-no-init-token` drops it, so `/finish-setup/` works for anyone who opens it, use it only on a private network). Once the admin exists the page only says that the setup is finished and accepts nothing more. Then log in as `admin`, add users on the admin page, or send them an invite link (one-time, they choose their own login and password) (add, disable/enable, reset password, remove;
 a user who owns cases can only be disabled, and the last admin can not be disabled or removed). Then create a case, put `.jsonl` / `.log` (plain, gzip or zstd) files into the case dir
 (shown on the case page, by default `<root>/users/<login>/<case-name>`), choose files, a table name and optionally a
 preset, and click Import. When the job is done, click "Open data".
@@ -51,8 +51,7 @@ the command line (password from `$METACON_PASSWORD` or stdin); flags go before t
 ### Flags
 
 ```
--config string      config file (YAML)
--root string        root dir for data, overrides config
+-root string        root dir for data
 -http string        HTTP listen address or unix socket path
 -https string       HTTPS listen address
 -https-host string  public hostname for automatic Let's Encrypt certificates
@@ -61,28 +60,10 @@ the command line (password from `$METACON_PASSWORD` or stdin); flags go before t
 
 ## Configuration
 
-Everything is optional, flags override the file.
+Only startup settings are flags: `-root`, `-http`, `-https`, `-https-host`, `-no-init-token` (all optional). There is no config file.
 
-```yaml
-http: 127.0.0.1:8080              # TCP address or unix socket path (/run/metacon.sock)
-https: :443                       # empty disables HTTPS
-https_host: metacon.example.com   # required with https
-public_url: https://metacon.example.com   # base for links given to agents, defaults to https://https_host
-root: /var/lib/metacon            # meta DB, session secret, certs, user homes
-home_pattern: "{root}/users/{login}"      # parent dir of case dirs
-home_default: "/home/{login}/logs"        # optional: users choose their own dir at sign-up, prefilled like this
-# home_roots: [/home]                     # where chosen dirs may be, defaults to the parent of {login} in home_default
-session:
-  secret_env: METACON_SESSION_SECRET      # otherwise a random secret is kept in <root>/session.secret
-  ttl: 24h
-usage:
-  scan_interval: 10m              # disk usage refresh
-workers: 2                        # concurrent index jobs, and fetches of sources without their own cap
-import_workers: 8                 # concurrent imports
-presets_dir: ./presets            # global presets, defaults to presets/ next to the config file
-sources:                          # per-source settings for custom sources
-  example: {endpoint: "..."}
-```
+Everything else (`public_url`, `home_default`, `home_roots`, `home_pattern`, `session_ttl`, `usage_scan_interval`,
+`workers`, `import_workers`) is stored in the meta DB and edited on the admin page, changes apply after restart.
 
 ### HTTPS
 
@@ -95,7 +76,7 @@ use plain `http` (or a unix socket) and send `X-Forwarded-Proto: https` so cooki
 * A case dir holds data files, `db.sqlite` (the case DB), `reports/` and `presets/`. Deleting a case removes the dir.
 * An import loads files into tables of `db.sqlite` through flatjsonl; re-running it replaces its own tables only.
   Columns are named by JSON key path, e.g. `".os_name"`, quote them with double quotes in SQL.
-* A **preset** is a named flatjsonl config. Put `*.yaml` files into `presets_dir` (or `<case dir>/presets/` for one case):
+* A **preset** is a named flatjsonl config. Put `*.yaml` files into `<root>/presets` (or `<case dir>/presets/` for one case):
 
 ```yaml
 name: clicks
@@ -199,12 +180,7 @@ func (myLogSource) Fetch(ctx context.Context, c metacon.Case, u metacon.User, pa
 }
 
 func main() {
-	cfg, err := metacon.LoadConfig("metacon.yaml")
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	app, err := metacon.New(cfg)
+	app, err := metacon.New(metacon.Config{Root: "./data", HTTP: "127.0.0.1:8080"})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -218,8 +194,7 @@ func main() {
 }
 ```
 
-`app.RegisterPreset(metacon.Preset{...})` adds presets in code. Source settings from `sources.<name>` in the config
-are available through `cfg.Sources` when you construct your source.
+`app.RegisterPreset(metacon.Preset{...})` adds presets in code.
 
 ## Security notes
 

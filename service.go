@@ -56,7 +56,7 @@ func (a *App) newCase(u User, name string) (Case, error) {
 		return Case{}, errors.New("case name must match " + nameRe.String())
 	}
 
-	base := a.cfg.expand(a.cfg.HomeFormat, u.Login)
+	base := a.cfg.expand(a.cfg.homeFormat, u.Login)
 	if u.Home != "" {
 		base = u.Home
 	}

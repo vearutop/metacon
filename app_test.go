@@ -32,7 +32,7 @@ import (
 func TestFlow(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequential end-to-end scenario.
 	root := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +544,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // TestMCP drives the end-to-end analysis flow through MCP: fetch, import, schema, query, index.
 func TestMCP(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequential end-to-end scenario.
-	app, err := metacon.New(metacon.Config{Root: t.TempDir(), HTTP: "127.0.0.1:0", Workers: 1})
+	app, err := metacon.New(metacon.Config{Root: t.TempDir(), HTTP: "127.0.0.1:0"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -745,21 +745,22 @@ func TestMCP(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequen
 func TestUsers(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequential end-to-end scenario.
 	homes := t.TempDir()
 
-	app, err := metacon.New(metacon.Config{Root: t.TempDir(), HTTP: "127.0.0.1:0", HomeDefault: homes + "/{login}/logs"})
+	root := t.TempDir()
+
+	st, err := metacon.OpenStore(root + "/meta.sqlite")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := app.EnsureAdmin(func() (string, error) { return "short", nil }); err == nil {
-		t.Fatal("short admin password must be rejected")
+	if err := st.SetSetting("home_default", homes+"/{login}/logs"); err != nil {
+		t.Fatal(err)
 	}
 
-	if created, err := app.EnsureAdmin(func() (string, error) { return "adminpass1", nil }); err != nil || !created {
-		t.Fatal("admin must be created on empty state", created, err)
-	}
+	_ = st.Close()
 
-	if created, _ := app.EnsureAdmin(func() (string, error) { return "other-pass1", nil }); created { //nolint:errcheck // Test helper, a failure shows up in the assertions.
-		t.Fatal("admin must not be created when users exist")
+	app, err := metacon.New(metacon.Config{Root: root, HTTP: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	srv := httptest.NewServer(app.Handler())
@@ -804,6 +805,38 @@ func TestUsers(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx // Sequ
 		b, _ := io.ReadAll(r.Body) //nolint:errcheck // Test helper, a failure shows up in the assertions.
 
 		return r.StatusCode, string(b)
+	}
+
+	// First start: login redirects to the setup page, which needs the token and works once.
+	setup := func(tok, pw string) int {
+		r, err := newWeb().c.PostForm(srv.URL+"/finish-setup/", url.Values{"token": {tok}, "password": {pw}, "password2": {pw}})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_ = r.Body.Close()
+
+		return r.StatusCode
+	}
+
+	if code, body := get(newWeb(), "/login"); code != 200 || !strings.Contains(body, "Finish setup") {
+		t.Fatal("login must lead to setup on empty state", code)
+	}
+
+	if code := setup("wrong", "adminpass1"); code != http.StatusForbidden {
+		t.Fatal("setup must need the token", code)
+	}
+
+	if code := setup(app.SetupToken(), "adminpass1"); code != 200 {
+		t.Fatal("setup must succeed", code)
+	}
+
+	if code := setup(app.SetupToken(), "other-pass1"); code != http.StatusForbidden {
+		t.Fatal("setup must be closed once finished", code)
+	}
+
+	if _, body := get(newWeb(), "/finish-setup/"); !strings.Contains(body, "Setup is finished") {
+		t.Fatal("setup page must say it is finished")
 	}
 
 	loggedIn := func(w web) bool {
@@ -1088,7 +1121,7 @@ func assertPrivate(t *testing.T, root string) {
 	t.Helper()
 
 	entries, _ := os.ReadDir(root) //nolint:errcheck // Unreadable entries are skipped.
-	if len(entries) < 3 {          // meta.sqlite, queue.sqlite, secret at least.
+	if len(entries) < 3 {          // meta.sqlite, queue.sqlite at least.
 		t.Fatalf("unexpected root content: %v", entries)
 	}
 

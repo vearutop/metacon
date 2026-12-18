@@ -37,12 +37,12 @@ func secure(r *http.Request) bool {
 }
 
 func (a *App) setSession(w http.ResponseWriter, r *http.Request, uid int64) {
-	v := strconv.FormatInt(uid, 10) + "." + strconv.FormatInt(time.Now().Add(a.cfg.Session.TTL).Unix(), 10)
+	v := strconv.FormatInt(uid, 10) + "." + strconv.FormatInt(time.Now().Add(a.cfg.sessionTTL).Unix(), 10)
 	v = base64.RawURLEncoding.EncodeToString([]byte(v)) + "." + a.mac(v)
 
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // Secure follows the request scheme, plain HTTP is allowed for local use.
 		Name: cookieName, Value: v, Path: "/", HttpOnly: true, Secure: secure(r),
-		SameSite: http.SameSiteLaxMode, MaxAge: int(a.cfg.Session.TTL.Seconds()),
+		SameSite: http.SameSiteLaxMode, MaxAge: int(a.cfg.sessionTTL.Seconds()),
 	})
 }
 
